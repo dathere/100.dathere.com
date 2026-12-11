@@ -17,9 +17,9 @@ A common file format that's often used for sharing data is JSON. qsv includes va
 
 ## JSON to CSV
 
-![Example of generating JSON data from CSV data using qsv](./media/json-to-csv.png)
+![Example of generating CSV data from JSON data using qsv](./media/json-to-csv.png)
 
-The [`qsv json`](https://github.com/dathere/qsv/blob/master/src/cmd/json.rs) command can help with generating CSV data from JSON data. The help message includes criteria necessary for generating JSON data from CSV data, along with multiple useful flags including:
+The [`qsv json`](https://github.com/dathere/qsv/blob/master/src/cmd/json.rs) command can help with generating CSV data from JSON data. The help message includes criteria necessary for generating CSV data from JSON data, along with multiple useful flags including:
 
 - `--jaq` for filtering JSON data using [jq](https://jqlang.github.io/jq/)-like syntax (based on [jaq](https://github.com/01mf02/jaq)), where jq is a common JSON command-line tool
 - `--select` for selecting, reordering, or dropping columns for output
@@ -31,7 +31,7 @@ qsv json -h
 
 ## CSV to JSON
 
-![Example of generating CSV data from JSON data using qsv](./media/csv-to-json.png)
+![Example of generating JSON data from CSV data using qsv](./media/csv-to-json.png)
 
 The [`qsv slice`](https://github.com/dathere/qsv/blob/master/src/cmd/slice.rs) command has a `--json` flag that can help generate JSON data from CSV data.
 
@@ -39,6 +39,39 @@ The [`qsv slice`](https://github.com/dathere/qsv/blob/master/src/cmd/slice.rs) c
 :tags: ["scroll-output"]
 qsv slice -h
 ```
+
+## Optional example: preserve repeated values in a round trip
+
+An array of row objects can contain repeated values in a column. This matters when converting records that do not have unique names or labels: treating a repeated value as the key of a single JSON object could lose a row.
+
+Download the [five-column CSV snapshot](https://spreadsheettoapp.ai/examples/strasbourg-culture-keys/source.csv) as `strasbourg-source.csv`. It is a projection of the [Lieux culturels de la Ville et de l’Eurométropole de Strasbourg dataset](https://data.strasbourg.eu/explore/dataset/lieux_culture/information/), published by Ville et Eurométropole de Strasbourg under the Licence Ouverte (Etalab), captured on 11 December 2026. The snapshot has 374 data rows and 373 distinct `normalizedalias` values.
+
+Run these commands locally to extract the two rows sharing the alias `marche-aux-livres`, convert them to a JSON array, then convert that array back to CSV:
+
+```bash
+qsv search -s normalizedalias '^marche-aux-livres$' strasbourg-source.csv |
+  qsv select normalizedalias,friendlyurl |
+  qsv slice --json > marche.json
+qsv json marche.json > marche-roundtrip.csv
+qsv count marche-roundtrip.csv
+```
+
+The count is `2`. The resulting JSON (formatted for readability) is:
+
+```json
+[
+  {
+    "normalizedalias": "marche-aux-livres",
+    "friendlyurl": "https://www.strasbourg.eu/lieu/-/entity/id/496130544/marche-aux-livres"
+  },
+  {
+    "normalizedalias": "marche-aux-livres",
+    "friendlyurl": "https://www.strasbourg.eu/lieu/-/entity/id/505391478/marche-aux-livres"
+  }
+]
+```
+
+Both rows retain the original column values in the same order after the round trip. The alias is shared, but the full URLs are distinct in this snapshot. Do not assume from this example that either field uniquely identifies a physical place or will remain stable over time.
 
 ## Exercise 3: qsv and JSON
 
